@@ -12,7 +12,7 @@
 --   changes none of it.
 --     bq query --use_legacy_sql=false < 02c-review-sources.sql
 --   generate_figure2.py then reads the pinned views and draws Figure 2C.
---   Run 00-excluded-scvs.sql first.
+--   Run 00-excluded-scvs.sql and 03ab-review-outcomes-and-reasons.sql first.
 --
 -- Table function (NULL means through the latest batch):
 --   clinvar_ingest.manuscript_figure2c_scv_sources(as_of_date DATE)
@@ -36,8 +36,10 @@
 --     count as discordance project variants.
 --
 -- Scope:
---   Germline pathogenicity SCVs only (proposition_type = 'path') that CvC
---   reviewed: an annotation in a batch finalized on or before the cutoff, with
+--   The SCVs Figure 3A counts as reviewed (manuscript_figure3ab_scv_outcomes,
+--   in_scope), so the two figures share one total. That is, germline
+--   pathogenicity SCVs (proposition_type = 'path', read from the annotated
+--   version) that CvC reviewed: an annotation in a batch finalized on or before the cutoff, with
 --   a review status other than Archive (archived annotations were corrected
 --   before submission). Annotations listed in
 --   clinvar_ingest.manuscript_excluded_annotations (the discordance project
@@ -115,21 +117,18 @@ reviewed AS (
     AND x.annotation_id IS NULL
 ),
 
--- Germline pathogenicity SCVs only, read from the annotated version, or any
--- version when the annotated one is missing from ClinVar's history.
+-- The SCVs Figure 3A counts as reviewed, so both figures share one total:
+-- germline pathogenicity by the annotated version, each SCV once.
 reviewed_scvs AS (
   SELECT
-    r.scv_id,
-    ANY_VALUE(r.variation_id) AS variation_id,
+    f.scv_id,
+    f.variation_id,
     MIN(r.annotation_release_date) AS first_review_release
-  FROM reviewed r
-  WHERE EXISTS (
-    SELECT 1
-    FROM `clinvar_ingest.clinvar_scvs` s
-    WHERE s.id = r.scv_id
-      AND s.proposition_type = 'path'
-  )
-  GROUP BY r.scv_id
+  FROM `clinvar_ingest.manuscript_figure3ab_scv_outcomes`(as_of_date) f
+  JOIN reviewed r
+    ON r.scv_id = f.scv_id
+  WHERE f.in_scope
+  GROUP BY f.scv_id, f.variation_id
 ),
 
 -- Each variant's sources are judged at the release of its first review.

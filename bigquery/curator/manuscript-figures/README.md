@@ -200,7 +200,7 @@ python3 generate_figure2.py --input output/figure2/scv_sources_detail.csv --out 
 
 ### What Figure 2C Represents
 
-Figure 2C asks: **where did the SCVs that CvC reviewed come from?** It counts germline pathogenicity SCVs (`proposition_type = 'path'`) with a CvC review in a batch finalized on or before ClinVar release 2026-11-08, ignoring Archive reviews. Each variant counts once, in the first source it matched, at the ClinVar release of its first CvC review, and all of its reviewed SCVs count there. The user set this rule on 2026-11-19, following the draft: "the variant was counted only in the leftmost category".
+Figure 2C asks: **where did the SCVs that CvC reviewed come from?** It counts the same SCVs as Figure 3A: germline pathogenicity SCVs (`proposition_type = 'path'`, read from the annotated version) with a CvC review in a batch finalized on or before ClinVar release 2026-11-08, ignoring Archive reviews. Run `03ab-review-outcomes-and-reasons.sql` before `02c-review-sources.sql`. Each variant counts once, in the first source it matched, at the ClinVar release of its first CvC review, and all of its reviewed SCVs count there. The user set this rule on 2026-11-19, following the draft: "the variant was counted only in the leftmost category".
 
 | Order | Source | Rule, judged at the variant's first review | Matches the sheet |
 | --- | --- | --- | --- |
@@ -224,14 +224,14 @@ VCEP status (`variation_tracker.report_gene`) and ClinGen GDRs are today's: no h
 
 Counts are for batches through ClinVar release 2026-11-08, before community requests and high limited genes are loaded.
 
-- **Other is a third of the reviewed SCVs (9,349 SCVs on 5,678 variants).** 5,735 of those SCVs are in genes with both an insufficient and a Moderate+ GDR (filter `sources_matched` for `Mixed-GDR gene`), 1,865 more are in approved VCEP genes but were not outliers at review (`VCEP gene, not outlier`), and 1,749 match nothing. Most of Other was first reviewed in 2025 (`variant_first_review_year`).
-- **Intralaboratory conflicts are small (704 SCVs).** ClinVar now catches most of these at submission, as the draft says.
+- **Other is a third of the reviewed SCVs (9,340 SCVs on 5,676 variants).** 5,732 of those SCVs (3,046 variants) are in genes with both an insufficient and a Moderate+ GDR (filter `sources_matched` for `Mixed-GDR gene`), 1,867 more are in approved VCEP genes but were not outliers at review (`VCEP gene, not outlier`), and 1,741 match nothing. Most of Other was first reviewed in 2025 (`variant_first_review_year`).
+- **Intralaboratory conflicts are small (705 SCVs).** ClinVar now catches most of these at submission, as the draft says.
 - **The old chart counted something else.** Its bars (112, 11,723, 4,829, 2,047, 2,407) appear to be list sizes, not reviewed SCVs.
 
 ### Checks
 
-- The bars, the detail view and the SCV view all total 28,017 SCVs on 20,882 variants.
-- No SCV's first review date comes from a left-out annotation. Of the 233 SCVs with discordance project retraction annotations, 229 drop out and 4 stay because of other CvC work.
+- The bars, the detail view and the SCV view all total 28,009 SCVs on 20,880 variants, the same as Figure 3A.
+- No SCV's first review date comes from a left-out annotation. 3 of the 233 SCVs with discordance project retraction annotations still count, through their other CvC work, as in Figure 3A.
 - Of the reviewed SCVs still on today's Outliers tab, 97% are in the ClinSig outliers or VCEP lists bars, and every tab row marked approved in column Q is in the VCEP bar.
 
 ```sql
