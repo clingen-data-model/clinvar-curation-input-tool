@@ -84,6 +84,8 @@ One family: `Arial, Helvetica, sans-serif`. Sizes are in SVG px at the standard 
 | 1A | P/LP vs VUS/B/LB | `medsig` |
 | 1A | Inset bars: every conflict type within P/LP vs VUS/B/LB | `medsig` |
 | 1B | Gene points, and labeled genes | `neutral` points, `medsig` labeled genes (the axis is medically significant conflict) |
+| 2A | CvC steps and the Flagged outcome; ClinVar and submitter steps; Not flagged | `cvc`; `neutral` outline; `neutral_light` |
+| 2C | Sources of CvC review; Other | `cvc`; `neutral` |
 | 3A | Flagging candidate submitted, No change, Flagging candidate not submitted | `cvc`, `neutral`, `neutral_dark` |
 | 3B | Reasons, all submitted by CvC | `cvc` |
 | 3C | All ClinVar variants, CvC-flagged variants | `neutral`, `cvc` |
