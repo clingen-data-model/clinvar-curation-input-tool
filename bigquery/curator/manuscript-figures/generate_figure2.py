@@ -68,19 +68,26 @@ LANES = [
     ("Submitter", COLORS["neutral_dark"]),
 ]
 
-# Each step: lane, column, heading, body, style. Columns run left to right in time.
+# Each step: lane, column, heading, body, style. Columns run roughly left to right
+# in time, but steps that happen together share a column, and arrows reach any
+# box through the white gutters between lanes.
 STEPS = {
     "review": (0, 0, "1. Review", "Review variants with conflicting or likely incorrect SCVs. Mark each SCV as a flagging candidate, with a reason, or no change.", "cvc"),
-    "submit": (0, 1, "2. Submit", "Send that month's flagging candidates to ClinVar.", "cvc"),
-    "notify": (1, 2, "3. Notify", "Tell each submitter which of its SCVs will be flagged, and why.", "plain"),
-    "respond": (2, 3, "4. Respond", "Within 60 days, update the SCV or object with evidence ClinVar accepts?", "plain"),
-    "kept": (2, 4, "Not flagged", "The SCV keeps contributing to the aggregate classification.", "outcome"),
-    "flagged": (1, 4, "Flagged", "Review status becomes Flagged submission. The SCV stays on the variant page but leaves the aggregate classification.", "flagged"),
-    "retract": (0, 4, "Retract", "CvC can withdraw a flagging candidate at any time.", "cvc"),
+    "submit": (0, 1, "2. Submit", "Send flagging candidates to ClinVar, typically in one batch a month.", "cvc"),
+    "retract": (0, 3, "Retract", "CvC withdraws a flag it no longer supports.", "cvc"),
+    "notify": (1, 1, "3. Notify", "Tell each submitter which of its SCVs will be flagged, and why.", "plain"),
+    "flagged": (1, 2, "Flagged", "Review status becomes Flagged submission. The SCV stays on the variant page but leaves the aggregate classification.", "flagged"),
+    "removed": (1, 3, "Flag removed", "The SCV contributes to the aggregate classification again.", "outcome"),
+    "respond": (2, 1, "4. Respond", "Within 60 days, update the SCV or object with evidence ClinVar accepts?", "plain"),
+    "kept": (2, 2, "Not flagged", "The SCV keeps contributing to the aggregate classification.", "outcome"),
+    "update": (2, 3, "Update later", "The submitter updates the SCV at any time after it is flagged.", "plain"),
 }
 
-BOX_WIDTH = 152
+COLUMNS = 4
+BOX_WIDTH = 190
 LANE_LABEL_WIDTH = 104
+LANE_PAD = 16
+GUTTER = 14
 BOX_PAD = 10
 BODY_LINE = 17
 
@@ -94,25 +101,22 @@ def box_height(body):
     return BOX_PAD + TYPE["label"] + 8 + len(box_lines(body)) * BODY_LINE + BOX_PAD - 4
 
 
-def arrow(points, dashed=False, label=None, label_at=None, label_anchor="start"):
+def arrow(points, dashed=False):
     path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
     dash = ' stroke-dasharray="5 4"' if dashed else ""
-    body = [f'<path d="{path}" fill="none" stroke="{COLORS["ink_muted"]}" stroke-width="1.6"{dash} marker-end="url(#arrowhead)"/>']
-    if label:
-        body.append(text(label_at[0], label_at[1], label, TYPE["tick"], "bold", COLORS["ink_muted"], label_anchor))
-    return body
+    return [f'<path d="{path}" fill="none" stroke="{COLORS["ink_muted"]}" stroke-width="1.6"{dash} marker-end="url(#arrowhead)"/>']
 
 
 def panel_a(title):
-    columns = 5
-    gap = (LAYOUT["width"] - LANE_LABEL_WIDTH - columns * BOX_WIDTH) / (columns - 1)
-    col_x = [LANE_LABEL_WIDTH + c * (BOX_WIDTH + gap) for c in range(columns)]
+    gap = (LAYOUT["width"] - LANE_LABEL_WIDTH - COLUMNS * BOX_WIDTH) / (COLUMNS - 1)
+    col_x = [LANE_LABEL_WIDTH + c * (BOX_WIDTH + gap) for c in range(COLUMNS)]
 
-    lane_heights = []
-    for lane in range(len(LANES)):
-        tallest = max(box_height(s[3]) for s in STEPS.values() if s[0] == lane)
-        lane_heights.append(tallest + 2 * 16)
-    lane_top = [sum(lane_heights[:i]) for i in range(len(LANES))]
+    # Boxes fit their text and share a top edge, so headings line up across a lane.
+    box_h = [max(box_height(s[3]) for s in STEPS.values() if s[0] == lane) for lane in range(len(LANES))]
+    lane_h = [h + 2 * LANE_PAD for h in box_h]
+    lane_top = [sum(lane_h[:i]) + i * GUTTER for i in range(len(LANES))]
+    # The middle of the gutter below each lane, where arrows between lanes run.
+    gutter_y = [lane_top[i] + lane_h[i] + GUTTER / 2 for i in range(len(LANES) - 1)]
 
     body = [
         '<defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
@@ -120,19 +124,16 @@ def panel_a(title):
     ]
     for i, (name, accent) in enumerate(LANES):
         y = lane_top[i]
-        if i % 2 == 0:
-            body.append(rect(0, y, LAYOUT["width"], lane_heights[i], COLORS["rule_light"]))
-        body.append(rect(0, y, 4, lane_heights[i], accent))
+        body.append(rect(0, y, LAYOUT["width"], lane_h[i], COLORS["rule_light"]))
+        body.append(rect(0, y, 4, lane_h[i], accent))
         parts = name.split("\n")
-        first = y + lane_heights[i] / 2 + 5 - (len(parts) - 1) * 10
+        first = y + lane_h[i] / 2 + 5 - (len(parts) - 1) * 10
         for k, part in enumerate(parts):
             body.append(text(14, first + k * 20, part, TYPE["heading"], "bold"))
 
     boxes = {}
     for key, (lane, col, heading, text_body, style) in STEPS.items():
-        x = col_x[col]
-        h = box_height(text_body)
-        y = lane_top[lane] + 16
+        x, y, h = col_x[col], lane_top[lane] + LANE_PAD, box_height(text_body)
         boxes[key] = (x, y, BOX_WIDTH, h)
         if style == "flagged":
             fill, stroke, ink, muted = COLORS["cvc"], COLORS["cvc"], COLORS["surface"], COLORS["surface"]
@@ -147,47 +148,41 @@ def panel_a(title):
         for j, value in enumerate(box_lines(text_body)):
             body.append(text(x + BOX_PAD, y + BOX_PAD + TYPE["label"] + 8 + (j + 1) * BODY_LINE - 4, value, TYPE["note"], fill=muted))
 
-    def right(key, dy=None):
+    def port(key, side, at=0.5):
         x, y, w, h = boxes[key]
-        return x + w, y + (h / 2 if dy is None else dy)
+        return {
+            "left": (x, y + h * at), "right": (x + w, y + h * at),
+            "top": (x + w * at, y), "bottom": (x + w * at, y + h),
+        }[side]
 
-    def left(key, dy=None):
-        x, y, w, h = boxes[key]
-        return x, y + (h / 2 if dy is None else dy)
+    def label(x, y, value, anchor="middle"):
+        return [text(x, y, value, TYPE["tick"], "bold", COLORS["ink_muted"], anchor)]
 
-    def top(key):
-        x, y, w, h = boxes[key]
-        return x + w / 2, y
+    # Within a lane: side to side.
+    (x0, y0), (x1, _) = port("review", "right"), port("submit", "left")
+    body += arrow([(x0, y0), (x1 - 2, y0)])
+    (x0, y0), (x1, _) = port("respond", "right"), port("kept", "left")
+    body += arrow([(x0, y0), (x1 - 2, y0)]) + label((x0 + x1) / 2, y0 - 7, "Yes")
+    (x0, y0), (x1, _) = port("flagged", "right"), port("removed", "left")
+    body += arrow([(x0, y0), (x1 - 2, y0)], dashed=True)
 
-    def bottom(key):
-        x, y, w, h = boxes[key]
-        return x + w / 2, y + h
+    # Between lanes in one column: straight down or up.
+    for src, dst in (("submit", "notify"), ("notify", "respond"), ("retract", "removed")):
+        (x0, y0), (_, y1) = port(src, "bottom"), port(dst, "top")
+        body += arrow([(x0, y0), (x0, y1 - 2)])
+    (x0, y0), (_, y1) = port("update", "top"), port("removed", "bottom")
+    body += arrow([(x0, y0), (x0, y1 + 2)])
 
-    # Same-lane steps join at the target's middle; lane changes turn in the gap.
-    def elbow(src, dst, label=None):
-        (x0, y0), (x1, y1) = right(src), left(dst)
-        mid = x0 + (x1 - x0) / 2
-        at = (mid + 6, (y0 + y1) / 2 + 4) if label else None
-        return arrow([(x0, y0), (mid, y0), (mid, y1), (x1 - 2, y1)], label=label, label_at=at)
+    # Between lanes and columns: out of the box, along the gutter, into the target.
+    (x0, y0), (x1, y1) = port("respond", "top", 0.82), port("flagged", "bottom")
+    g = gutter_y[1]
+    body += arrow([(x0, y0), (x0, g), (x1, g), (x1, y1 + 2)])
+    body += label(x0 + 8, g - 6, "No", "start")
 
-    body += arrow([right("review"), (left("submit")[0] - 2, right("review")[1])])
-    body += elbow("submit", "notify")
-    body += elbow("notify", "respond")
-    yes_y = right("respond")[1]
-    gap_mid = (right("respond")[0] + left("kept")[0]) / 2
-    body += arrow([right("respond"), (left("kept")[0] - 2, yes_y)],
-                  label="Yes", label_at=(gap_mid, yes_y - 7), label_anchor="middle")
-    # "No" leaves the top of the decision and rises into the ClinVar lane.
-    x0, y0 = top("respond")
-    fx, fy = left("flagged")
-    body += arrow([(x0, y0), (x0, fy), (fx - 2, fy)],
-                  label="No", label_at=(x0 + 7, y0 - 12))
-    body += arrow([bottom("retract"), (top("flagged")[0], top("flagged")[1] - 2)], dashed=True)
-
-    height = lane_top[-1] + lane_heights[-1]
+    height = lane_top[-1] + lane_h[-1]
     note_body, note_h = notes(height + LAYOUT["note_gap"] + 4, [
-        "CvC repeats this cycle every month. A submitter can update a flagged SCV at any time, which "
-        "removes the flag. The dashed arrow is an optional step.",
+        "A batch counts toward the month whose end is nearest its submission date. The dashed arrow happens "
+        "only when CvC retracts the flag or the submitter updates the SCV.",
     ])
     body += note_body
     return wrap_svg(height + LAYOUT["note_gap"] + note_h, title, body)
