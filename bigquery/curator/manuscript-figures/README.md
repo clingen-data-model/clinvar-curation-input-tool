@@ -180,6 +180,8 @@ SELECT * FROM `clinvar_ingest.manuscript_clinvar_landscape`;
 
 Figure 2A is the flagging process as a flowchart, and Figure 2C is the number of SCVs CvC reviewed by the source that brought each variant into the workflow. Figure 2B, a screenshot of the Chrome extension, is not generated here.
 
+Figures, counts and open questions: [CvC Manuscript Figure 2 sheet](https://docs.google.com/spreadsheets/d/1f0fiKFNUa5tooWnU1v-WYgQshXqp58cYeLzmIs_yMV4/edit).
+
 ```bash
 # Only when the SQL changes: deploy, after 00-excluded-scvs.sql
 bq query --use_legacy_sql=false < 02c-review-sources.sql
