@@ -12,7 +12,9 @@ Use the table below as a README sheet in your Google Sheets file. Replace `[Link
 | --- | --- | --- | --- | --- | --- |
 | 1A | Concordance Among ClinVar Submissions | `clinvar_ingest.manuscript_figure1a_final_classifications_view` | `01-clinvar-landscape.sql`, `generate_figure1.py` | Pie with a bar breakdown, pasted as a static image | [Figure 1 sheet](https://docs.google.com/spreadsheets/d/1-FDjXcju6jdWi05D0nvPKxj7f-xZQ80V4rPgLFKL3co/edit) |
 | 1B | ClinVar Conflict Rate by Gene | `clinvar_ingest.manuscript_clinvar_landscape` | `01-clinvar-landscape.sql`, `generate_figure1.py` | Scatter, pasted as a static image | [Figure 1 sheet](https://docs.google.com/spreadsheets/d/1-FDjXcju6jdWi05D0nvPKxj7f-xZQ80V4rPgLFKL3co/edit) |
-| 2 | Submitter Landscape | `clinvar_ingest.manuscript_submitter_landscape` | `02-submitter-landscape.sql` | Bar Chart | [Link] |
+| 2A | Process of Submitting Flagging Candidates to ClinVar | None | `generate_figure2.py` | Swim-lane flowchart, pasted as a static image | [Figure 2 sheet](https://docs.google.com/spreadsheets/d/1f0fiKFNUa5tooWnU1v-WYgQshXqp58cYeLzmIs_yMV4/edit) |
+| 2C | Sources of Workflow for the CvC Project | `clinvar_ingest.manuscript_figure2c_detail_view` | `02c-review-sources.sql`, `generate_figure2.py` | Bars, pasted as a static image | [Figure 2 sheet](https://docs.google.com/spreadsheets/d/1f0fiKFNUa5tooWnU1v-WYgQshXqp58cYeLzmIs_yMV4/edit) |
+| Not in draft | Submitter Landscape | `clinvar_ingest.manuscript_submitter_landscape` | `02-submitter-landscape.sql` | Bar Chart | [Link] |
 | 3a | CvC Reviews by Outcome | `clinvar_ingest.manuscript_figure3a_outcomes_view` | `03ab-review-outcomes-and-reasons.sql`, `generate_figure3ab.py` | Stacked bars, pasted as a static image | [Figure 3 sheet](https://docs.google.com/spreadsheets/d/17wr65aFoU9xVD0eluNfLxOzbxpJbAv7jYoG4Ir4POyY/edit) |
 | 3b | Flagging Candidates by Reason | `clinvar_ingest.manuscript_figure3b_reasons_view` | `03ab-review-outcomes-and-reasons.sql`, `generate_figure3ab.py` | Bars, pasted as a static image | [Figure 3 sheet](https://docs.google.com/spreadsheets/d/17wr65aFoU9xVD0eluNfLxOzbxpJbAv7jYoG4Ir4POyY/edit) |
 | 3c | Variants by Consequence Group: All ClinVar vs CvC Flagged | `clinvar_ingest.manuscript_cvc_vs_clinvar_consequence_bar_view` | `03-flagged-scv-by-consequence.sql`, `generate_figure3.py` | Two 100% stacked bars with the change from baseline beside them, pasted as a static image | [Figure 3 sheet](https://docs.google.com/spreadsheets/d/17wr65aFoU9xVD0eluNfLxOzbxpJbAv7jYoG4Ir4POyY/edit) |
@@ -63,7 +65,22 @@ The views are pinned to one release. See the README for what the figure means an
 
 ---
 
-## Figure 2: Submitter Landscape
+## Figure 2: Flagging Process and Review Sources
+
+### Figure 2 Sheet
+
+[CvC Manuscript Figure 2 - Flagging Process and Review Sources](https://docs.google.com/spreadsheets/d/1f0fiKFNUa5tooWnU1v-WYgQshXqp58cYeLzmIs_yMV4/edit), on the Broad account.
+
+| Tab | Contents |
+| --- | --- |
+| `About Figure 2` | Open questions with choices and recommendations, call-outs, sources in priority order, classification groups, who is counted, data sources and refresh steps |
+| `Figure 2A` | `figure2A.png` (no data) |
+| `Figure 2C` | Row 1 status formula (OUT OF DATE when the extract leaves release 2026-11-08, 28,009 SCVs or 5 bars), `figure2C.png`, extract of `manuscript_figure2c_sources_view` at A42 and of `manuscript_figure2c_detail_view` at A51 |
+| Data tabs | Connectors for `manuscript_figure2c_sources_view`, `manuscript_figure2c_detail_view` and `manuscript_figure2c_scv_sources_view`, with delegated access set to "Do not allow" |
+
+---
+
+## Submitter Landscape (not in the current draft)
 
 **View:** `clinvar_ingest.manuscript_submitter_landscape`
 **Script:** `02-submitter-landscape.sql`

@@ -14,7 +14,8 @@ Each script in this folder generates a dataset that underpins a specific figure 
 | --- | --- | --- |
 | `00-excluded-scvs.sql` | `clinvar_ingest.manuscript_excluded_annotations`, `clinvar_ingest.manuscript_excluded_scvs` | CvC annotations every figure leaves out of its counts: the discordance project's flags and removals (batch 129 retraction) on 233 SCVs. Figures anti-join the annotations view on `annotation_id`; the SCV view is for notes and lists. Run it before any figure script, because their SQL reads these views. |
 | `01-clinvar-landscape.sql` | `clinvar_ingest.manuscript_figure1_variant_states_core(release, left_out)`, `clinvar_ingest.manuscript_figure1_variant_states(release)`, `clinvar_ingest.manuscript_figure1a_final_classifications(release)`, `clinvar_ingest.manuscript_figure1b_gene_rates(release)`, `clinvar_ingest.manuscript_figure1_callouts(release)`, `clinvar_ingest.manuscript_figure1_variant_states_view`, `clinvar_ingest.manuscript_figure1a_states_view`, `clinvar_ingest.manuscript_figure1a_conflict_types_view`, `clinvar_ingest.manuscript_figure1a_final_classifications_view`, `clinvar_ingest.manuscript_clinvar_landscape`, `clinvar_ingest.manuscript_figure1_callouts_view`, `clinvar_ingest.manuscript_figure1_all_flagged_variants_view`, `clinvar_ingest.manuscript_figure1_discordance_scvs(release)`, `clinvar_ingest.manuscript_figure1_discordance_scvs_view` | The state of ClinVar's pathogenicity-classified variants in one release, read from each variant's top ranked group, and the per-gene rate of medically significant conflicts in GenCC Definitive/Strong/Moderate genes. `generate_figure1.py` calls the table functions and draws both panels. |
-| `02-submitter-landscape.sql` | `clinvar_ingest.manuscript_submitter_landscape` | Per-institution-type summary of ClinVar submitter organizations and their Germline Variant Pathogenicity Classification contributions. Shows submitter counts, SCV counts, and variant counts grouped by institution type (clinical testing, research, expert panel, etc.). |
+| `02-submitter-landscape.sql` | `clinvar_ingest.manuscript_submitter_landscape` | Not in the current draft. Per-institution-type summary of ClinVar submitter organizations and their Germline Variant Pathogenicity Classification contributions. Shows submitter counts, SCV counts, and variant counts grouped by institution type (clinical testing, research, expert panel, etc.). |
+| `02c-review-sources.sql` | `clinvar_ingest.manuscript_figure2c_scv_sources(as_of_date)`, `clinvar_ingest.manuscript_figure2c_scv_sources_view`, `clinvar_ingest.manuscript_figure2c_sources_view`, `clinvar_ingest.manuscript_figure2c_detail_view`, input tables `clinvar_ingest.manuscript_figure2c_community_requests` and `clinvar_ingest.manuscript_figure2c_high_limited_genes` | One row per SCV reviewed by CvC, with every source its variant matched and the one it counts in. `generate_figure2.py` reads the detail view and draws Figure 2C; it also draws the Figure 2A flowchart, which has no data. |
 | `03-flagged-scv-by-consequence.sql` | `clinvar_ingest.manuscript_cvc_vs_clinvar_consequence_bar_view`, `clinvar_ingest.manuscript_flag_source_combo_by_consequence_view`, `clinvar_ingest.manuscript_flagged_scv_by_consequence_view` | Molecular consequence of pathogenicity-assessed variants in ClinVar versus variants flagged through the CvC project, with flagged variant and SCV counts by flag source (ClinGen CvC, ClinGen non-CvC, NCBI) and their combinations. `generate_figure3.py` reads the first view, calculates the statistics and draws the figures. |
 | `03ab-review-outcomes-and-reasons.sql` | `clinvar_ingest.manuscript_figure3ab_scv_outcomes(as_of_date)`, `clinvar_ingest.manuscript_figure3ab_scv_outcomes_view`, `clinvar_ingest.manuscript_figure3a_outcomes_view`, `clinvar_ingest.manuscript_figure3a_detail_view`, `clinvar_ingest.manuscript_figure3b_reasons_view`, `clinvar_ingest.manuscript_figure3ab_excluded_scvs_view` | One row per SCV reviewed by CvC, with its outcome, its reason if submitted, and its state in the release at the cutoff. `generate_figure3ab.py` calls the table function and draws Figures 3A and 3B. |
 | `figure_style.py`, `STYLE.md` | none | The palette, type sizes, layout values and drawing helpers every generator imports. STYLE.md says what each color means and which colors each figure uses. Change a color there, never in a generator. |
@@ -173,7 +174,84 @@ SELECT * FROM `clinvar_ingest.manuscript_clinvar_landscape`;
 
 ---
 
-## Figure 2: Submitter Landscape
+## Figure 2: Submitting Flags and Sources of Review
+
+Figure 2A is the flagging process as a flowchart, and Figure 2C is the number of SCVs CvC reviewed by the source that brought each variant into the workflow. Figure 2B, a screenshot of the Chrome extension, is not generated here.
+
+Figures, counts and open questions: [CvC Manuscript Figure 2 sheet](https://docs.google.com/spreadsheets/d/1f0fiKFNUa5tooWnU1v-WYgQshXqp58cYeLzmIs_yMV4/edit).
+
+```bash
+# Only when the SQL changes: deploy, after 00-excluded-scvs.sql
+bq query --use_legacy_sql=false < 02c-review-sources.sql
+
+# Requires the bq CLI; PNGs also require Chrome.
+python3 generate_figure2.py --out output/figure2
+
+# Redraw from a saved query result
+python3 generate_figure2.py --input output/figure2/scv_sources_detail.csv --out output/figure2
+```
+
+| Output | Contents |
+| --- | --- |
+| `figure2A.svg`, `figure2A.png` | Swim-lane flowchart: CvC reviews and submits monthly, ClinVar notifies, the submitter has 60 days to update or object, and the SCV is flagged or not |
+| `figure2C.svg`, `figure2C.png` | One bar per source, in priority order, with SCV and variant counts |
+| `figure2C_sources.csv` | The bars |
+| `scv_sources_detail.csv` | The query result: every combination of matched sources, by the source counted and the year the variant was first reviewed |
+
+### What Figure 2C Represents
+
+Figure 2C asks: **where did the SCVs that CvC reviewed come from?** It counts the same SCVs as Figure 3A: germline pathogenicity SCVs (`proposition_type = 'path'`, read from the annotated version) with a CvC review in a batch finalized on or before ClinVar release 2026-11-08, ignoring Archive reviews. Run `03ab-review-outcomes-and-reasons.sql` before `02c-review-sources.sql`. Each variant counts once, in the first source it matched, at the ClinVar release of its first CvC review, and all of its reviewed SCVs count there. The user set this rule on 2026-11-19, following the draft: "the variant was counted only in the leftmost category".
+
+| Order | Source | Rule, judged at the variant's first review | Matches the sheet |
+| --- | --- | --- | --- |
+| 1 | Community requests | An SCV on the variant is in the CvC Request for Review form; an SCV requested more than once counts once | Request for Review form responses |
+| 2 | Intralaboratory conflicts | One submitter's pathogenicity SCVs on the variant, in the same rank, are in different tiers (P/LP, VUS, B/LB) | [ClinVar Self Conflicting SCVs](https://docs.google.com/spreadsheets/d/1TkoPpsk-9n0XqXPpd8WK7B8yb-pElVxWt8Jemfvczak/edit) (`self_conflicting_vcv_as_of`) |
+| 3 | Variants on VCEP lists | A ClinSig outlier (rule 4) in a gene whose VCEP gene specification is approved | Column Q of the Outliers tab of [ClinVar ClinSig Outliers](https://docs.google.com/spreadsheets/d/11XbauM053vdOWhQzCFiOG0mcZ2MLG97g3ElEGueQaiQ/edit) |
+| 4 | ClinSig outliers | An SCV in the top ranked group makes up a third or less of it, and the group has a medically significant conflict | Outliers tab (`cvc_outlier_clinsig`) |
+| 5 | Discordance project genes | The variant has a P/LP SCV, every ClinGen GDR for its gene is Limited, No Known Disease Relationship, Disputed or Refuted, and the gene is not a high limited one | `manuscript_clingen_gene_validity`, `manuscript_figure2c_high_limited_genes` |
+| 6 | Other | None of the above | |
+
+Choices made, all by the user on 2026-11-19:
+
+- **Reviewed SCVs, not the size of each list.** The source sheets are live lists of today's ClinVar; the figure counts what CvC reviewed and judges each source as it was at the review, using the same rules as the sheets.
+- **VCEP lists come before ClinSig outliers.** Every variant on a VCEP list is also an outlier, so with VCEP after outliers its bar would be empty. The outliers are split by the gene's VCEP status.
+- **Genes with both an insufficient GDR and a Moderate, Strong or Definitive one are left out of the discordance source.** The discordance project reviewed many of them, so they fall to a later source, mostly Other.
+- **Other gets its own bar,** so the bars add up to every reviewed SCV.
+
+VCEP status (`variation_tracker.report_gene`) and ClinGen GDRs are today's: no history is kept for either.
+
+### Call-outs
+
+Counts are for batches through ClinVar release 2026-11-08, before community requests and high limited genes are loaded.
+
+- **Other is a third of the reviewed SCVs (9,340 SCVs on 5,676 variants).** 5,732 of those SCVs (3,046 variants) are in genes with both an insufficient and a Moderate+ GDR (filter `sources_matched` for `Mixed-GDR gene`), 1,867 more are in approved VCEP genes but were not outliers at review (`VCEP gene, not outlier`), and 1,741 match nothing. Most of Other was first reviewed in 2025 (`variant_first_review_year`).
+- **Intralaboratory conflicts are small (705 SCVs).** ClinVar now catches most of these at submission, as the draft says.
+- **The old chart counted something else.** Its bars (112, 11,723, 4,829, 2,047, 2,407) appear to be list sizes, not reviewed SCVs.
+
+### Checks
+
+- The bars, the detail view and the SCV view all total 28,009 SCVs on 20,880 variants, the same as Figure 3A.
+- No SCV's first review date comes from a left-out annotation. 3 of the 233 SCVs with discordance project retraction annotations still count, through their other CvC work, as in Figure 3A.
+- Of the reviewed SCVs still on today's Outliers tab, 97% are in the ClinSig outliers or VCEP lists bars, and every tab row marked approved in column Q is in the VCEP bar.
+
+```sql
+-- Figure 2C at its most granular
+SELECT * FROM `clinvar_ingest.manuscript_figure2c_detail_view`;
+
+-- One row per reviewed SCV, with links
+SELECT * FROM `clinvar_ingest.manuscript_figure2c_scv_sources_view`;
+```
+
+### Refreshing Figure 2C
+
+1. To load the community requests or the high limited genes, replace the rows of their input table, then rerun nothing else: the views read the tables.
+2. To move the cutoff, change the `DATE` literal in `manuscript_figure2c_scv_sources_view` and rerun `02c-review-sources.sql`.
+3. Run `python3 generate_figure2.py --out output/figure2`, re-paste `figure2C.png` on the sheet, and refresh its connectors.
+4. Update the counts typed in this section and on the sheet's About tab.
+
+---
+
+## Submitter Landscape (not in the current draft)
 
 Script `02-submitter-landscape.sql` produces data showing ClinVar contributions by institution type.
 
