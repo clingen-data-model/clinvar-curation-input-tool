@@ -80,6 +80,7 @@ One family: `Arial, Helvetica, sans-serif`. Sizes are in SVG px at the standard 
 - **Use the standard spacing:** a 16 px margin, the title block from `wrap_svg`, 14 px from the plot to its footnotes, 18 px between footnote lines, and 2 px gaps between fills.
 - **Footnotes wrap to the panel width** through `notes()`. They don't run past the plot.
 - **Prefer direct labels to a separate legend** when there are four series or fewer and the labels fit.
+- **Name narrow segments with numbered keys, not leader-line labels.** When a segment of a horizontal stacked bar can't hold its name, put a small numbered ring under it and the same number before its name in the legend (Figure 6, panel B). The keys take one row, where leader-line labels took one row each.
 
 ## What each figure uses
 
