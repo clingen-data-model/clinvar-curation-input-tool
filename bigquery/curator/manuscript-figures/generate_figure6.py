@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generate manuscript Figure 6 from 06-conflict-resolution-reasons.sql.
 
-Figure 6A is the total number of ClinVar conflict resolutions by reason. Figure 6B
-is the same counts by monthly release. Both cover medically significant conflicts;
-Figures 6A-Supp and 6B-Supp are the same panels for non-medically significant
-ones. Each is its own titled image on its own scale.
+Figure 6 has two panels in one titled image: A, ClinVar conflict resolutions by
+reason for each monthly release, and B, the same resolutions in total, as one
+full-width bar with numbered keys for segments too narrow to name. One legend
+serves both. Figure 6 covers medically significant conflicts; Figure 6-Supp is the
+same image for non-medically significant ones.
 
 Unlike the other figures, the flagged bar counts every flagged submission: flags
 submitted through CvC and flags from NCBI or ClinGen outside CvC, on any ClinVar
@@ -31,7 +32,8 @@ import shutil
 import subprocess
 import sys
 
-from figure_style import COLORS, LAYOUT, TYPE, legend, line, notes, rect, text, wrap_svg, write_csv, write_png
+from figure_style import (COLORS, LAYOUT, TYPE, label_ink, line, notes, rect, text, text_width, wrap_svg,
+                          write_csv, write_png)
 
 EVENTS_QUERY = """
 SELECT *
@@ -46,7 +48,7 @@ ORDER BY snapshot_release_date, variation_id
 # it takes category 1's middle step, placed after category 2 to keep it away from
 # the other category 1 steps. Flags from NCBI and ClinGen outside CvC count with
 # the flags submitted through CvC, which only Figure 6 does. Rows and legends
-# follow this order, flags first; in 6B stacks the flag segment is on top. A label
+# follow this order, flags first; in the monthly stacks the flag segment is on top. A label
 # with no resolutions at all, such as an empty Other, is left out.
 FIGURE_REASONS = [
     ("Submissions flagged", COLORS["cvc"], ["Flagged through CvC", "Flagged outside CvC"]),
@@ -67,9 +69,11 @@ GROUP_TITLES = {
     "medically significant": "medically significant",
     "non-medically significant": "non-medically significant",
 }
-# Medically significant conflicts are the main panels, 6A and 6B; non-medically
-# significant ones are their supplements, 6A-Supp and 6B-Supp.
+# Medically significant conflicts are Figure 6; non-medically significant ones
+# its supplement, Figure 6-Supp.
 GROUP_PANELS = {"medically significant": ("", ""), "non-medically significant": ("-Supp", "_supp")}
+# Radius of the numbered keys that name narrow segments of the total bar.
+KEY_RING = 9
 
 
 def run_query(as_of):
@@ -117,33 +121,6 @@ def note_block(top, note_lines):
     return body, math.ceil(first + height - TYPE["note"])
 
 
-def panel_a(counts, group, note_lines, title, subtitle, flag_detail):
-    """One row per reason for one conflict type: a bold label, then its bar and value."""
-    width = LAYOUT["width"]
-    total = sum(counts[(group, r)] for r, _ in REASONS)
-    value_room = 130
-    scale = (width - value_room) / max(counts[(group, r)] for r, _ in REASONS)
-    bar_h, heading_gap, row_gap = 22, 9, 16
-
-    body = []
-    y = 0
-    for reason, color in REASONS:
-        if not any(counts[(g, reason)] for g in GROUPS):
-            continue
-        n = counts[(group, reason)]
-        y += TYPE["heading"]
-        body.append(heading(0, y, reason, flag_detail if reason == FLAGGED else ""))
-        y += heading_gap
-        w = max(n * scale, 1.5) if n else 0
-        if n:
-            body.append(rect(0, y, w, bar_h, color))
-        body.append(text(w + 6, y + bar_h / 2 + 5, f"{fmt(n)} ({pct(n, total)})"))
-        y += bar_h + row_gap
-
-    note_body, bottom = note_block(y - row_gap, note_lines)
-    return wrap_svg(bottom, title, body + note_body, subtitle=subtitle)
-
-
 def nice_step(maximum, ticks=4):
     raw = maximum / ticks
     power = 10 ** math.floor(math.log10(raw))
@@ -153,30 +130,35 @@ def nice_step(maximum, ticks=4):
     return 10 * power
 
 
-def panel_b(monthly, months, group, note_lines, title, subtitle):
-    """Stacked monthly bars for one conflict type, with labelled axes and a legend."""
+def tidy_step(peak, min_ticks=4, max_ticks=6):
+    """The tick step whose top tick sits closest above the peak, for 4 to 6 ticks."""
+    steps = [nice_step(peak, ticks) for ticks in range(min_ticks, max_ticks + 1)]
+    return min(steps, key=lambda s: (math.ceil(peak / s) * s, -s))
+
+
+def monthly_bars(monthly, months, group, top, plot_h):
+    """Stacked bars by monthly release, flags on top, from y=top. Returns (svg list, bottom)."""
     width = LAYOUT["width"]
     peak = max(sum(monthly[(m, group, r)] for r, _ in REASONS) for m in months)
-    plot_left, plot_right = 74, width
-    slot = (plot_right - plot_left) / len(months)
+    plot_left = 62
+    slot = (width - plot_left) / len(months)
     bar_w = slot * 0.74
-    plot_h = 300
-    step = nice_step(peak, ticks=5)
+    step = tidy_step(peak)
     top_tick = math.ceil(peak / step) * step
     scale = plot_h / top_tick
     # Segments shorter than this get no white gap, so small counts stay visible.
     min_gapped = 3
 
     body = []
-    base = 10 + plot_h
+    base = top + 6 + plot_h
     tick = 0
     while tick <= top_tick:
         ty = base - tick * scale
-        body.append(line(plot_left, ty, plot_right, ty, COLORS["rule"] if tick == 0 else COLORS["rule_light"]))
+        body.append(line(plot_left, ty, width, ty, COLORS["rule"] if tick == 0 else COLORS["rule_light"]))
         body.append(text(plot_left - 8, ty + 4, fmt(int(tick)), TYPE["tick"], fill=COLORS["ink_muted"], anchor="end"))
         tick += step
-    axis_x, axis_y = 14, base - plot_h / 2
-    body.append(text(axis_x, axis_y, "Resolutions", TYPE["label"], fill=COLORS["ink_muted"], anchor="middle",
+    axis_x, axis_y = 10, base - plot_h / 2
+    body.append(text(axis_x, axis_y, "Resolutions", TYPE["tick"], fill=COLORS["ink_muted"], anchor="middle",
                      extra=f' transform="rotate(-90 {axis_x} {axis_y:.1f})"'))
 
     for i, month in enumerate(months):
@@ -190,25 +172,125 @@ def panel_b(monthly, months, group, note_lines, title, subtitle):
                 cursor -= h
                 body.append(rect(bx, cursor, bar_w, h, color))
                 stacked.append((cursor, h))
-        for (top, h), (_, above_h) in zip(stacked, stacked[1:]):
+        for (seg_top, h), (_, above_h) in zip(stacked, stacked[1:]):
             if h >= min_gapped and above_h >= min_gapped:
-                body.append(line(bx, top, bx + bar_w, top, COLORS["surface"], LAYOUT["bar_gap"]))
-
-    y = base
-    for i, month in enumerate(months):
+                body.append(line(bx, seg_top, bx + bar_w, seg_top, COLORS["surface"], LAYOUT["bar_gap"]))
         if i % 3 == 0:
-            lx = plot_left + i * slot + slot / 2
-            body.append(text(lx, y + 20, month, TYPE["tick"], fill=COLORS["ink_muted"], anchor="middle"))
-    y += 20 + 24
-    body.append(text((plot_left + plot_right) / 2, y, "Monthly ClinVar release", TYPE["label"],
-                     fill=COLORS["ink_muted"], anchor="middle"))
+            # The last label would run past the right edge, so it ends at the edge.
+            label_x = min(bx + bar_w / 2, width - text_width(month, TYPE["tick"]) / 2)
+            body.append(text(label_x, base + 18, month, TYPE["tick"], fill=COLORS["ink_muted"], anchor="middle"))
+    return body, base + 18
 
-    # Horizontal legend beneath the plot, in 6A's row order, flags first.
-    legend_y = y + 20
-    used = [(r, c) for r, c in REASONS if any(monthly[(m, group, r)] for m in months)]
-    legend_body, legend_height = legend(plot_left, legend_y, used, width - plot_left)
-    note_body, bottom = note_block(legend_y + legend_height, note_lines)
-    return wrap_svg(bottom, title, body + legend_body + note_body, subtitle=subtitle)
+
+def key_marker(cx, cy, number):
+    """A numbered key, the number in a small ring centered on (cx, cy)."""
+    return (
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{KEY_RING}" fill="{COLORS["surface"]}" stroke="{COLORS["ink_muted"]}"/>'
+        + text(cx, cy + 4.5, str(number), TYPE["tick"], "bold", COLORS["ink"], anchor="middle")
+    )
+
+
+def total_bar(counts, group, top, flag_detail):
+    """One full-width stacked bar of the totals by reason, labelled directly.
+
+    A segment holds its name above its count when both fit. A narrower segment
+    holds only its count, or nothing if the count doesn't fit either, and gets a
+    numbered key below the bar that the legend repeats beside its name. Keys sit in
+    one row in segment order, under their own segment where there is room, so
+    their leaders never cross. Returns (svg list, bottom, keys), where keys maps
+    each keyed reason to (number, its count text if the bar couldn't hold it).
+    """
+    width = LAYOUT["width"]
+    total = sum(counts[(group, r)] for r, _ in REASONS)
+    bar_h, pad = 44, 6
+    body, keyed = [], []
+    x = 0
+    for reason, color in REASONS:
+        n = counts[(group, reason)]
+        if not n:
+            continue
+        w = width * n / total
+        body.append(rect(x, top, w, bar_h, color))
+        if x:
+            body.append(line(x, top, x, top + bar_h, COLORS["surface"], LAYOUT["bar_gap"]))
+        value = f"{fmt(n)} ({pct(n, total)})"
+        if reason == FLAGGED and text_width(f"{value}: {flag_detail}", TYPE["tick"]) <= w - 2 * pad:
+            value = f"{value}: {flag_detail}"
+        ink = label_ink(color)
+        name_fits = text_width(reason, TYPE["label"], "bold") <= w - 2 * pad
+        value_fits = text_width(value, TYPE["tick"]) <= w - 2 * pad
+        if name_fits and value_fits:
+            body.append(text(x + pad, top + 19, reason, TYPE["label"], "bold", ink))
+            body.append(text(x + pad, top + 36, value, TYPE["tick"], fill=ink))
+        else:
+            if value_fits:
+                body.append(text(x + w / 2, top + bar_h / 2 + 5, value, TYPE["tick"], fill=ink, anchor="middle"))
+            keyed.append((x + w / 2, reason, None if value_fits else value))
+        x += w
+
+    bottom, keys = top + bar_h, {}
+    if not keyed:
+        return body, bottom, keys
+    spacing = 2 * KEY_RING + 6
+    centers, cursor = [], KEY_RING
+    for segment_x, _, _ in keyed:
+        centers.append(max(cursor, segment_x))
+        cursor = centers[-1] + spacing
+    limit = width - KEY_RING
+    for k in range(len(centers) - 1, -1, -1):
+        centers[k] = min(centers[k], limit)
+        limit = centers[k] - spacing
+    marker_y = bottom + 12 + KEY_RING
+    for number, ((segment_x, reason, missing), center) in enumerate(zip(keyed, centers), 1):
+        body.append(line(segment_x, bottom, center, marker_y - KEY_RING, COLORS["ink_muted"]))
+        body.append(key_marker(center, marker_y, number))
+        keys[reason] = (number, missing)
+    return body, marker_y + KEY_RING, keys
+
+
+def key_legend(y, entries, keys):
+    """The figure's one legend, for both panels, in bar order. Returns (svg list, height).
+
+    A keyed reason shows its key number before its name, and its count when the
+    bar had no room for it.
+    """
+    swatch, row_h = LAYOUT["legend_swatch"], 2 * KEY_RING + 8
+    body, x, top = [], 0, y
+    for reason, color in entries:
+        number, missing = keys.get(reason, (None, None))
+        label = reason if missing is None else f"{reason}, {missing}"
+        lead = 2 * KEY_RING + 6 if number else 0
+        entry_w = swatch + 8 + lead + text_width(label, TYPE["label"])
+        if x and x + entry_w > LAYOUT["width"]:
+            x, y = 0, y + row_h
+        body.append(rect(x, y, swatch, swatch, color, ' rx="2"'))
+        label_x = x + swatch + 8
+        if number:
+            body.append(key_marker(label_x + KEY_RING, y + swatch / 2, number))
+            label_x += lead
+        body.append(text(label_x, y + 12, label))
+        x += entry_w + LAYOUT["legend_gap"]
+    return body, y - top + swatch
+
+
+def figure_combined(monthly, months, counts, group, title, subtitle, flag_detail, note_lines):
+    """Figure 6 or 6-Supp: A, resolutions by monthly release; B, the same resolutions in
+    total, as one full-width bar; then one legend for both panels and the methods."""
+    body = [heading(0, TYPE["heading"], "A. By monthly release", "each resolution counted in the month its conflict stopped")]
+    bars, y = monthly_bars(monthly, months, group, TYPE["heading"] + 8, plot_h=230)
+    body += bars
+
+    y += 34
+    body.append(heading(0, y, "B. In total", f"the same resolutions, summed over {len(months)} monthly releases"))
+    bar_body, y, keys = total_bar(counts, group, y + 10, flag_detail)
+    body += bar_body
+
+    used = [(r, c) for r, c in REASONS if counts[(group, r)]]
+    legend_body, legend_height = key_legend(y + 16, used, keys)
+    body += legend_body
+
+    note_body, bottom = note_block(y + 16 + legend_height, note_lines)
+    return wrap_svg(bottom, title, body + note_body, subtitle=subtitle)
 
 
 def flag_sources(rows, out_dir, saved):
@@ -394,32 +476,49 @@ def main():
             sources.get((r["snapshot_release_date"], r["variation_id"]), "none")
             for r in members if r["resolution_reason"] == "Flagged outside CvC"
         )
-        outside_text = " and ".join(f"{fmt(n)} {source}" for source, n in sorted(outside.items()))
         through_cvc = sum(r["resolution_reason"] == "Flagged through CvC" for r in members)
         flag_detail = ", ".join(
             [f"{fmt(through_cvc)} through CvC"] + [f"{fmt(n)} {source}" for source, n in sorted(outside.items(), key=lambda kv: -kv[1])]
         )
-        group_note = [
-            f"ClinVar monthly releases {first_month} to {as_of[:7]}. {fmt(len(members))} resolutions across "
-            f"{fmt(len({r['variation_id'] for r in members}))} variants; a variant that resolves twice counts twice.",
-            f"Each resolution is counted in the release where the conflict stopped, with one reason. "
-            f"{fmt(sum(is_true(r['returned_by_cutoff']) for r in flagged))} of {fmt(len(flagged))} resolutions "
-            f"from flagged submissions were in conflict again later.",
-            "Unlike the other figures, flagged submissions here include flags not submitted through CvC"
-            + (f": {outside_text} flags, counted on any ClinVar variant, whether or not CvC curated it."
-               if outside else ", though none of these resolutions has one."),
-            f"Left out: the discordance project retraction's flags and removals (batch 129), on {fmt(int(rows[0]['excluded_scvs']))} SCVs. "
-            f"{fmt(int(rows[0]['dropped_flag_resolutions']))} flag resolutions in all conflicts, credited only to those flags, are dropped.",
+        returned = sum(is_true(r["returned_by_cutoff"]) for r in members)
+        by_source = sorted(outside.items(), key=lambda kv: -kv[1])
+        outside_phrase = (
+            f"{fmt(by_source[0][1])} from {by_source[0][0]}" if len(by_source) == 1 else
+            f"{fmt(sum(outside.values()))} from outside CvC ({', '.join(f'{fmt(n)} {source}' for source, n in by_source)})"
+        ) if outside else ""
+        conflict = {
+            "medically significant": "a medically significant conflict (P/LP vs VUS or B/LB)",
+            "non-medically significant": "a non-medically significant conflict (VUS vs B/LB)",
+        }[group]
+        methods = [
+            "Method: the first ClinVar release of each month is compared with the release before it. A resolution is "
+            f"a variant whose top ranked group of germline pathogenicity submissions had {conflict} and no longer does. "
+            "Each is counted once, in that month, with one reason, taken in this order: expert panel submission added, "
+            "1 star submission added, flagged, removed, rank lowered, reclassified, rank raised.",
+            f"Counted over time, not a snapshot: {fmt(len(members))} resolutions on "
+            f"{fmt(len({r['variation_id'] for r in members}))} variants from {first_month} to {as_of[:7]}; a variant "
+            f"that resolves twice counts twice. {fmt(returned)} were in conflict again in a later release and still "
+            f"count, including {fmt(sum(is_true(r['returned_by_cutoff']) for r in flagged))} of the "
+            f"{fmt(len(flagged))} from flagged submissions.",
+            f"Submissions flagged: {fmt(through_cvc)} through CvC and {outside_phrase}, on any ClinVar variant, "
+            "whether or not CvC curated it." if outside else
+            f"Submissions flagged: {fmt(through_cvc)} through CvC and none from outside CvC.",
+            "P/LP includes low penetrance and risk alleles; VUS includes VUS-high, -mid and -low, uncertain risk "
+            "allele and conflicting data from submitters.",
+            f"Left out: the discordance project retraction's flags and removals (batch 129, "
+            f"{fmt(int(rows[0]['excluded_scvs']))} SCVs); {fmt(int(rows[0]['dropped_flag_resolutions']))} flag "
+            "resolutions in all, credited only to them, are dropped.",
         ]
-        subtitle = f"n={fmt(len(members))} resolutions, ClinVar release {as_of}"
+        # One image per conflict type, the monthly and total panels together, as the
+        # user asked on 2026-12-11. Medically significant conflicts are Figure 6;
+        # non-medically significant ones its supplement, Figure 6-Supp.
         label, suffix = GROUP_PANELS[group]
-        outputs[f"figure6a{suffix}.svg"] = panel_a(
-            counts, group, group_note,
-            f"Figure 6A{label}. Reasons {GROUP_TITLES[group]} ClinVar conflicts resolved, in total", subtitle, flag_detail,
-        )
-        outputs[f"figure6b{suffix}.svg"] = panel_b(
-            monthly, months, group, group_note,
-            f"Figure 6B{label}. Reasons {GROUP_TITLES[group]} ClinVar conflicts resolved, by monthly release", subtitle,
+        outputs[f"figure6{suffix}.svg"] = figure_combined(
+            monthly, months, counts, group,
+            f"Figure 6{label}. Reasons {GROUP_TITLES[group]} ClinVar conflicts resolved",
+            f"n={fmt(len(members))} resolutions in {len(months)} monthly ClinVar releases, "
+            f"{first_month} to {as_of[:7]} (release {as_of})",
+            flag_detail, methods,
         )
     png_written = True
     for name, svg in outputs.items():

@@ -576,7 +576,16 @@ The table under the figure is a connector extract of `manuscript_figure5_domain_
 
 ## Figure 6: Reasons Conflicts are Resolved
 
-Script `06-conflict-resolution-reasons.sql` creates a table function that returns one row per time a conflict resolved, and the views behind the sheet. `generate_figure6.py` calls the table function and writes four titled images, each on its own scale: Figure 6A and Figure 6B for medically significant conflicts, and Figure 6A-Supp and Figure 6B-Supp, the same panels for non-medically significant conflicts, as the user chose on 2026-11-13. They are pasted into the sheet as static images.
+Script `06-conflict-resolution-reasons.sql` creates a table function that returns one row per time a conflict resolved, and the views behind the sheet. `generate_figure6.py` calls the table function and writes two titled images: Figure 6 for medically significant conflicts and Figure 6-Supp, the same layout for non-medically significant conflicts. They are pasted into the sheet as static images.
+
+Each image has two panels, as the user asked on 2026-12-11, replacing the four separate 6A, 6B, 6A-Supp and 6B-Supp images of 2026-11-13:
+
+- **A. By monthly release**, full width on top: stacked bars, one per monthly release, with the flagged segment on top of each stack.
+- **B. In total**, full width below: one horizontal bar of the same resolutions summed over every release, so its segments are A's bars added up. A segment holds its name and count when both fit. A narrower segment holds only its count, or nothing, and gets a numbered key under the bar.
+- **One legend** under B serves both panels, in bar order. A keyed reason shows its number before its name, and its count when the bar had no room for it.
+- **Methods** under the legend: how a resolution is found and given one reason, that the counts add up over time rather than describing one release, where the flags come from, the classification groups, and what is left out.
+
+The panel letters changed with the layout: the monthly bars, the old 6B, are now panel A, and the totals, the old 6A, are panel B. The manuscript draft's references to 6A and 6B need updating to match.
 
 Figures and counts: [CvC Manuscript Figure 6 sheet](https://docs.google.com/spreadsheets/d/1hx0aX859RjFrbtwWuIc7t4s1TkQd8wWhKOuQUU839bQ/edit). The tab `About Figure 6` has the steps for refreshing the tables and replacing the images. Counts quoted below are for monthly releases 2023-08 through 2026-11 (release 2026-11-08).
 
@@ -617,7 +626,7 @@ Why do conflicts in ClinVar stop being conflicts, and how often is a flag throug
 | Other | Other | 0 | 0 | 0 |
 | **Total** | | **19,503** | **8,297** | **11,206** |
 
-**Unlike the other figures, the flagged bar counts flags from outside CvC.** Every other figure counts only flags CvC submitted. Figure 6 lumps the 91 resolutions flagged outside CvC into "Submissions flagged", as the user chose on 2026-11-13: 87 NCBI flags (53 medically significant, 34 not) and 4 ClinGen flags, all medically significant, with the reason "Conflict with ClinGen Gene Dosage Map" on SCVs CvC never annotated. The NCBI flags fall in three releases: 51 in 2023-12, 11 in 2024-08 and 25 in 2026-02. Each image's footnote gives its own counts, and the flagged heading in 6A and 6A-Supp splits the bar, for example "2,404 through CvC, 53 NCBI, 4 ClinGen". These are resolutions, not flags. Release 2026-11-08 has 914 NCBI-flagged pathogenicity SCVs and 142 ClinGen flags that CvC did not submit, all with the Gene Dosage Map reason. Only 143 and 5 of them were flagged on a variant the conflict tables show in conflict; the rest were on variants without a conflict, so they ended none. Of those, 87 and 4 resolutions remain where the flag was the reason the conflict ended. **The outside flags count on any ClinVar variant, not only variants CvC curated.** Like the rest of the figure, they cover all of ClinVar: only 10 of the 87 NCBI resolutions (all medically significant) and none of the 4 ClinGen ones are on a variant with any CvC annotation, checked at 2026-11-08 leaving out the discordance project's annotations. Across the figure, 5,132 of the 19,261 resolved variants have a CvC annotation. No ClinGen Gene Dosage Map flag (the ClinGen CNV project) counts as flagged through CvC: in release 2026-11-08 none of the 142 is on an SCV with any CvC annotation. The 2 CvC flagging candidates whose notes mention dosage (batch 101) are CvC's own flags, and their ClinVar flag comments are not Gene Dosage Map ones. The flagged bar is listed first, and in 6B and 6B-Supp it sits on top of each month's stack. The SQL keeps the two reasons apart in `resolution_reason`, so the sheet's extracts and `figure_label` in the CSVs show both. `figure6_flag_sources.csv` lists each of the 91 with its flag source, read from the `FlaggedComment` source in that release's `scv_summary`.
+**Unlike the other figures, the flagged bar counts flags from outside CvC.** Every other figure counts only flags CvC submitted. Figure 6 lumps the 91 resolutions flagged outside CvC into "Submissions flagged", as the user chose on 2026-11-13: 87 NCBI flags (53 medically significant, 34 not) and 4 ClinGen flags, all medically significant, with the reason "Conflict with ClinGen Gene Dosage Map" on SCVs CvC never annotated. The NCBI flags fall in three releases: 51 in 2023-12, 11 in 2024-08 and 25 in 2026-02. Each image's methods give its own split, for example "2,404 through CvC and 57 from outside CvC (53 NCBI, 4 ClinGen)". These are resolutions, not flags. Release 2026-11-08 has 914 NCBI-flagged pathogenicity SCVs and 142 ClinGen flags that CvC did not submit, all with the Gene Dosage Map reason. Only 143 and 5 of them were flagged on a variant the conflict tables show in conflict; the rest were on variants without a conflict, so they ended none. Of those, 87 and 4 resolutions remain where the flag was the reason the conflict ended. **The outside flags count on any ClinVar variant, not only variants CvC curated.** Like the rest of the figure, they cover all of ClinVar: only 10 of the 87 NCBI resolutions (all medically significant) and none of the 4 ClinGen ones are on a variant with any CvC annotation, checked at 2026-11-08 leaving out the discordance project's annotations. Across the figure, 5,132 of the 19,261 resolved variants have a CvC annotation. No ClinGen Gene Dosage Map flag (the ClinGen CNV project) counts as flagged through CvC: in release 2026-11-08 none of the 142 is on an SCV with any CvC annotation. The 2 CvC flagging candidates whose notes mention dosage (batch 101) are CvC's own flags, and their ClinVar flag comments are not Gene Dosage Map ones. Submissions flagged is listed first, starts the total bar, and sits on top of each month's stack. The SQL keeps the two reasons apart in `resolution_reason`, so the sheet's extracts and `figure_label` in the CSVs show both. `figure6_flag_sources.csv` lists each of the 91 with its flag source, read from the `FlaggedComment` source in that release's `scv_summary`.
 
 The 19,503 resolutions cover 19,261 variants, because a variant that resolves twice counts twice.
 
@@ -638,14 +647,12 @@ Changes from the earlier rule, which left out 321 whole SCVs: through 2026-10-04
 
 | File | Contents |
 | --- | --- |
-| `figure6a.svg`, `.png` | Figure 6A, totals by reason, medically significant conflicts |
-| `figure6a_supp.svg`, `.png` | Figure 6A-Supp, totals by reason, non-medically significant conflicts |
-| `figure6b.svg`, `.png` | Figure 6B, by monthly release, medically significant conflicts |
-| `figure6b_supp.svg`, `.png` | Figure 6B-Supp, by monthly release, non-medically significant conflicts |
+| `figure6.svg`, `.png` | Figure 6, medically significant conflicts: A by monthly release, B in total |
+| `figure6_supp.svg`, `.png` | Figure 6-Supp, the same panels for non-medically significant conflicts |
 | `figure6_flag_sources.csv` | The 91 resolutions flagged outside CvC, with NCBI or ClinGen as the flag source |
 | `resolution_events.csv` | The saved query result, one row per resolution |
-| `figure6a_reason_totals.csv` | The table behind Figure 6A, with each SQL reason and its `figure_label` |
-| `figure6b_monthly.csv` | The table behind Figure 6B, with each SQL reason and its `figure_label` |
+| `figure6a_reason_totals.csv` | The table behind panel B (totals), with each SQL reason and its `figure_label` |
+| `figure6b_monthly.csv` | The table behind panel A (by monthly release), with each SQL reason and its `figure_label` |
 | `figure6_granular.csv` | One row per exact `classification_to_start` and result |
 | `figure6_submitter_concentration.csv` | Resolutions by reason and submitter |
 
