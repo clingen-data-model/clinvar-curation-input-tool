@@ -8,6 +8,8 @@ The ClinVar Curation project systematically identifies and addresses conflicting
 
 Each script in this folder generates a dataset that underpins a specific figure or table in the manuscript. Scripts are numbered in the order they appear in the manuscript.
 
+[METHODS-AND-CODE.md](METHODS-AND-CODE.md) gives each figure's methods and statistics with links to the exact lines of code, and records which code was written with AI help (`ai_provenance.py` regenerates that record from git).
+
 ## Scripts
 
 | Script | View | Description |
