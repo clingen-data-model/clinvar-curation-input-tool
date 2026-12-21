@@ -1,0 +1,20 @@
+{
+  "title": "ClinGen Curation of ClinVar (CvC): curation tool and manuscript analysis code",
+  "description": "Code for the ClinGen Curation of ClinVar (CvC) project: the Chrome extension curators use to annotate ClinVar submissions (SCVs), the Review & Submit scripts that batch flagging candidates for ClinVar, and the BigQuery SQL and Python that produce the figures and statistics in the CvC manuscript. bigquery/curator/manuscript-figures/METHODS-AND-CODE.md describes each figure's methods, links each rule to its code, and records which code was written with AI assistance (Claude Code, Anthropic).",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Babb, Larry",
+      "affiliation": "Broad Institute of MIT and Harvard"
+    }
+  ],
+  "license": "cc0-1.0",
+  "keywords": [
+    "ClinVar",
+    "ClinGen",
+    "variant classification",
+    "variant curation",
+    "conflicting classifications",
+    "BigQuery"
+  ]
+}
