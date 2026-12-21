@@ -10,6 +10,8 @@ Each script in this folder generates a dataset that underpins a specific figure 
 
 [METHODS-AND-CODE.md](METHODS-AND-CODE.md) gives each figure's methods and statistics with links to the exact lines of code, and records which code was written with AI help (`ai_provenance.py` regenerates that record from git).
 
+The code is archived on Zenodo: release `manuscript-figures-v1`, [doi:10.5281/zenodo.25493068](https://doi.org/10.5281/zenodo.25493068) (all versions: [doi:10.5281/zenodo.25493067](https://doi.org/10.5281/zenodo.25493067)).
+
 ## Scripts
 
 | Script | View | Description |
